@@ -1,0 +1,227 @@
+C51 COMPILER V9.54   MAIN                                                                  04/14/2026 01:36:47 PAGE 1   
+
+
+C51 COMPILER V9.54, COMPILATION OF MODULE MAIN
+OBJECT MODULE PLACED IN .\Objects\main.obj
+COMPILER INVOKED BY: D:\keil5\C51\BIN\C51.EXE main.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Listings\main.l
+                    -st) TABS(2) OBJECT(.\Objects\main.obj)
+
+line level    source
+
+   1          #include <REGX52.H>
+   2          #include <intrins.h>
+   3          
+   4          typedef unsigned char u8;
+   5          typedef unsigned int  u16;
+   6          
+   7          /* LCD12864 parallel bus: D0-D7 -> P0, RS -> P2.6, RW -> P2.5, EN -> P2.7 */
+   8          sbit LCD_RS = P2^6;
+   9          sbit LCD_RW = P2^5;
+  10          sbit LCD_EN = P2^7;
+  11          
+  12          static void DelayUs(u8 t)
+  13          {
+  14   1          while (t--)
+  15   1          {
+  16   2              _nop_();
+  17   2          }
+  18   1      }
+  19          
+  20          static void DelayMs(u16 ms)
+  21          {
+  22   1          u16 i, j;
+  23   1          for (i = 0; i < ms; i++)
+  24   1          {
+  25   2              for (j = 0; j < 120; j++)
+  26   2              {
+  27   3                  _nop_();
+  28   3              }
+  29   2          }
+  30   1      }
+  31          
+  32          static void LCD_WriteByte(u8 value, bit isData)
+  33          {
+  34   1          LCD_EN = 0;
+  35   1          LCD_RS = isData;
+  36   1          LCD_RW = 0;
+  37   1          P0 = value;
+  38   1          DelayUs(3);
+  39   1          LCD_EN = 1;
+  40   1          DelayUs(25);
+  41   1          LCD_EN = 0;
+  42   1          DelayUs(25);
+  43   1          P0 = 0xFF;
+  44   1      }
+  45          
+  46          static void LCD_WriteCmd(u8 cmd)
+  47          {
+  48   1          LCD_WriteByte(cmd, 0);
+  49   1      }
+  50          
+  51          static void LCD_WriteData(u8 dat)
+  52          {
+  53   1          LCD_WriteByte(dat, 1);
+  54   1      }
+C51 COMPILER V9.54   MAIN                                                                  04/14/2026 01:36:47 PAGE 2   
+
+  55          
+  56          static void LCD_Init(void)
+  57          {
+  58   1          LCD_RS = 0;
+  59   1          LCD_RW = 0;
+  60   1          LCD_EN = 0;
+  61   1          P0 = 0xFF;
+  62   1      
+  63   1          DelayMs(50);
+  64   1          LCD_WriteCmd(0x30);
+  65   1          DelayMs(5);
+  66   1          LCD_WriteCmd(0x30);
+  67   1          DelayUs(120);
+  68   1          LCD_WriteCmd(0x0C);
+  69   1          LCD_WriteCmd(0x01);
+  70   1          DelayMs(5);
+  71   1          LCD_WriteCmd(0x06);
+  72   1      
+  73   1          /* Extended instruction set + Graphic ON */
+  74   1          LCD_WriteCmd(0x34);
+  75   1          LCD_WriteCmd(0x36);
+  76   1      }
+  77          
+  78          static void LCD_SetGdramAddress(u8 y)
+  79          {
+  80   1          if (y < 32)
+  81   1          {
+  82   2              LCD_WriteCmd(0x80 | y);
+  83   2              LCD_WriteCmd(0x80);
+  84   2          }
+  85   1          else
+  86   1          {
+  87   2              LCD_WriteCmd(0x80 | (y - 32));
+  88   2              LCD_WriteCmd(0x88);
+  89   2          }
+  90   1      }
+  91          
+  92          static void LCD_ClearGdram(void)
+  93          {
+  94   1          u8 y, x;
+  95   1      
+  96   1          LCD_WriteCmd(0x34);
+  97   1          LCD_WriteCmd(0x36);
+  98   1      
+  99   1          for (y = 0; y < 64; y++)
+ 100   1          {
+ 101   2              LCD_SetGdramAddress(y);
+ 102   2              for (x = 0; x < 16; x++)
+ 103   2              {
+ 104   3                  LCD_WriteData(0x00);
+ 105   3              }
+ 106   2          }
+ 107   1      }
+ 108          
+ 109          static bit SmileyPixelOn(u8 x, u8 y)
+ 110          {
+ 111   1          int dx;
+ 112   1          int dy;
+ 113   1          int d2;
+ 114   1          int y_mouth;
+ 115   1      
+ 116   1          /* Face outline: center(64,32), radius around 28 */
+C51 COMPILER V9.54   MAIN                                                                  04/14/2026 01:36:47 PAGE 3   
+
+ 117   1          dx = (int)x - 64;
+ 118   1          dy = (int)y - 32;
+ 119   1          d2 = dx * dx + dy * dy;
+ 120   1          if ((d2 >= 27 * 27) && (d2 <= 29 * 29))
+ 121   1          {
+ 122   2              return 1;
+ 123   2          }
+ 124   1      
+ 125   1          /* Left eye */
+ 126   1          dx = (int)x - 46;
+ 127   1          dy = (int)y - 23;
+ 128   1          d2 = dx * dx + dy * dy;
+ 129   1          if (d2 <= 3 * 3)
+ 130   1          {
+ 131   2              return 1;
+ 132   2          }
+ 133   1      
+ 134   1          /* Right eye */
+ 135   1          dx = (int)x - 82;
+ 136   1          dy = (int)y - 23;
+ 137   1          d2 = dx * dx + dy * dy;
+ 138   1          if (d2 <= 3 * 3)
+ 139   1          {
+ 140   2              return 1;
+ 141   2          }
+ 142   1      
+ 143   1          /* Smile curve: U-shape parabola */
+ 144   1          if ((x >= 40) && (x <= 88))
+ 145   1          {
+ 146   2              dx = (int)x - 64;
+ 147   2              y_mouth = 46 - (dx * dx) / 48;
+ 148   2              if ((y >= (u8)(y_mouth - 1)) && (y <= (u8)(y_mouth + 1)) && (y >= 34) && (y <= 47))
+ 149   2              {
+ 150   3                  return 1;
+ 151   3              }
+ 152   2          }
+ 153   1      
+ 154   1          return 0;
+ 155   1      }
+ 156          
+ 157          static void LCD_DrawSmiley(void)
+ 158          {
+ 159   1          u8 y;
+ 160   1          u8 byteIndex;
+ 161   1          u8 bitIndex;
+ 162   1          u8 x;
+ 163   1          u8 outByte;
+ 164   1      
+ 165   1          LCD_WriteCmd(0x34);
+ 166   1          LCD_WriteCmd(0x36);
+ 167   1      
+ 168   1          for (y = 0; y < 64; y++)
+ 169   1          {
+ 170   2              LCD_SetGdramAddress(y);
+ 171   2              for (byteIndex = 0; byteIndex < 16; byteIndex++)
+ 172   2              {
+ 173   3                  outByte = 0x00;
+ 174   3                  for (bitIndex = 0; bitIndex < 8; bitIndex++)
+ 175   3                  {
+ 176   4                      x = (byteIndex << 3) + bitIndex;
+ 177   4                      if (SmileyPixelOn(x, y))
+ 178   4                      {
+C51 COMPILER V9.54   MAIN                                                                  04/14/2026 01:36:47 PAGE 4   
+
+ 179   5                          outByte |= (0x80 >> bitIndex);
+ 180   5                      }
+ 181   4                  }
+ 182   3                  LCD_WriteData(outByte);
+ 183   3              }
+ 184   2          }
+ 185   1      }
+ 186          
+ 187          void main(void)
+ 188          {
+ 189   1          LCD_Init();
+ 190   1          LCD_ClearGdram();
+ 191   1          LCD_DrawSmiley();
+ 192   1      
+ 193   1          while (1)
+ 194   1          {
+ 195   2              ;
+ 196   2          }
+ 197   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    597    ----
+   CONSTANT SIZE    =   ----    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =   ----       7
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =   ----       1
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)
